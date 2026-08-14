@@ -267,23 +267,35 @@ const $ = s => document.querySelector(s);
 const statusEl=$('#status'), statusText=$('#statusText'), statusBar=$('#statusBar');
 
 // ---------- embedding engine ----------
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),ms))]);
+
 async function boot(){
-  try{
-    extractor = await pipeline('feature-extraction','Xenova/all-MiniLM-L6-v2',{
-      progress_callback: p => { if(p.status==='progress' && p.total){ statusBar.style.width=Math.round(p.progress)+'%'; statusText.textContent=`Downloading embedding model… ${Math.round(p.progress)}%`; } }
-    });
-    engine='embeddings';
-    setStatus('ready', 'Embedding model ready · all-MiniLM-L6-v2');
-    $('#engineNote').textContent='Engine: neural embeddings (all-MiniLM-L6-v2, 384-dim) running via WebAssembly in your browser.';
-  }catch(e){
-    console.warn('Model load failed, using TF-IDF fallback', e);
-    engine='tfidf';
-    setStatus('ready', 'Offline mode · TF-IDF retrieval fallback');
-    $('#engineNote').textContent='Engine: TF-IDF cosine retrieval (fallback — the neural model could not be downloaded).';
-  }
-  statusBar.style.width='100%';
+  // Phase 1 — instant TF-IDF so the demo is usable within a second, always.
+  engine='tfidf';
   await reindex();
   $('#ask').disabled=false;
+  setStatus('ready','Ready · keyword retrieval — loading neural embeddings…');
+  $('#engineNote').textContent='Engine: TF-IDF cosine retrieval (instant). Neural embeddings load in the background.';
+  statusBar.style.width='35%';
+
+  // Phase 2 — upgrade to neural embeddings in the background (with a timeout so it never hangs).
+  try{
+    const model = await withTimeout(pipeline('feature-extraction','Xenova/all-MiniLM-L6-v2',{
+      progress_callback: p => { if(p.status==='progress' && p.total){ const v=Math.round(p.progress); statusBar.style.width=Math.max(35,v)+'%'; statusText.textContent=`Loading neural embeddings… ${v}%`; } }
+    }), 60000);
+    extractor = model; engine='embeddings';
+    setStatus('','Re-indexing with neural embeddings…');
+    await reindex();
+    statusBar.style.width='100%';
+    setStatus('ready','Neural embeddings ready · all-MiniLM-L6-v2');
+    $('#engineNote').textContent='Engine: neural embeddings (all-MiniLM-L6-v2, 384-dim) running via WebAssembly in your browser.';
+  }catch(e){
+    console.warn('Neural model unavailable, staying on TF-IDF', e);
+    engine='tfidf';
+    statusBar.style.width='100%';
+    setStatus('ready','Ready · keyword retrieval (semantic model unavailable)');
+    $('#engineNote').textContent='Engine: TF-IDF cosine retrieval — the neural model could not be downloaded, so the demo is running on keyword retrieval.';
+  }
 }
 function setStatus(cls,txt){ statusEl.className='status '+cls; statusText.textContent=txt; }
 
