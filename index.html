@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ask Your Docs — RAG Demo · Muneeb Ur Rehman</title>
+<meta name="description" content="A live, in-browser Retrieval-Augmented Generation (RAG) demo — real semantic embeddings running client-side. Built by Muneeb Ur Rehman.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#05060a;--bg-2:#0a0d16;--surface:rgba(255,255,255,0.03);--surface-2:rgba(255,255,255,0.05);
+  --border:rgba(255,255,255,0.08);--border-strong:rgba(255,255,255,0.16);
+  --text:#eef1f7;--text-dim:#9aa3b2;--text-faint:#5b6472;
+  --accent:#7c5cff;--accent-2:#22d3ee;--accent-3:#ff5c8a;--glow:rgba(124,92,255,0.5);
+  --ok:#2ee6a6;--warn:#ffcf5c;
+  --font-display:'Space Grotesk',sans-serif;--font-body:'Inter',sans-serif;--font-mono:'JetBrains Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font-body);line-height:1.6;-webkit-font-smoothing:antialiased;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:radial-gradient(40% 40% at 15% 10%,var(--glow),transparent 60%),radial-gradient(35% 35% at 85% 5%,rgba(34,211,238,.22),transparent 60%),radial-gradient(40% 40% at 70% 95%,rgba(255,92,138,.16),transparent 60%);
+  filter:blur(30px);opacity:.8}
+a{color:var(--accent-2);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1120px;margin:0 auto;padding:0 clamp(16px,4vw,32px)}
+
+/* header */
+.top{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:color-mix(in srgb,var(--bg) 72%,transparent);border-bottom:1px solid var(--border)}
+.top-in{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px clamp(16px,4vw,32px);max-width:1120px;margin:0 auto;flex-wrap:wrap}
+.brand{font-family:var(--font-display);font-weight:700;font-size:16px;display:flex;align-items:center;gap:9px}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--glow)}
+.brand span.sub{color:var(--text-faint);font-weight:500}
+.top a.back{font-size:13px;font-family:var(--font-mono);color:var(--text-dim);border:1px solid var(--border);padding:8px 13px;border-radius:9px}
+.top a.back:hover{color:var(--text);border-color:var(--accent);text-decoration:none}
+
+/* hero */
+.hero{padding:44px 0 20px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:12px;color:var(--text-dim);border:1px solid var(--border);background:var(--surface);padding:6px 13px;border-radius:999px;margin-bottom:18px}
+.pill .d{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.hero h1{font-family:var(--font-display);font-size:clamp(30px,5.5vw,50px);font-weight:700;letter-spacing:-.03em;line-height:1.02}
+.hero h1 .g{background:linear-gradient(115deg,var(--accent),var(--accent-2),var(--accent-3));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero p{color:var(--text-dim);max-width:640px;margin-top:14px;font-size:16px}
+.hero .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.hero .meta span{font-family:var(--font-mono);font-size:11.5px;color:var(--accent-2);border:1px solid color-mix(in srgb,var(--accent-2) 30%,transparent);background:color-mix(in srgb,var(--accent-2) 10%,transparent);padding:5px 10px;border-radius:7px}
+
+/* status bar */
+.status{display:flex;align-items:center;gap:10px;margin:22px 0 6px;font-family:var(--font-mono);font-size:12.5px;color:var(--text-dim)}
+.status .led{width:9px;height:9px;border-radius:50%;background:var(--warn);box-shadow:0 0 10px var(--warn);flex-shrink:0}
+.status.ready .led{background:var(--ok);box-shadow:0 0 10px var(--ok);animation:none}
+.status.err .led{background:var(--accent-3);box-shadow:0 0 10px var(--accent-3)}
+.status .led{animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:.4}}
+.status.ready .led{animation:none}
+.bar{height:4px;border-radius:3px;background:var(--surface-2);overflow:hidden;flex:1;max-width:200px}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));transition:width .3s}
+
+/* layout */
+.grid{display:grid;grid-template-columns:1fr 1.15fr;gap:20px;padding:14px 0 60px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{border:1px solid var(--border);border-radius:16px;background:var(--surface);padding:20px}
+.card h2{font-family:var(--font-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-2);margin-bottom:14px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.card h2 .count{color:var(--text-faint);font-size:11px}
+label{display:block;font-size:12.5px;color:var(--text-dim);margin:12px 0 6px;font-weight:500}
+textarea,input[type=text],input[type=password],select{
+  width:100%;background:var(--bg-2);border:1px solid var(--border);border-radius:10px;color:var(--text);
+  font-family:var(--font-body);font-size:14px;padding:11px 13px;resize:vertical;transition:border-color .2s}
+textarea:focus,input:focus,select:focus{outline:none;border-color:var(--accent)}
+textarea{min-height:120px;line-height:1.5}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:10px;font-weight:600;font-size:14px;font-family:var(--font-body);cursor:pointer;border:1px solid transparent;transition:.2s}
+.btn.primary{background:var(--accent);color:#fff;box-shadow:0 8px 26px var(--glow)}
+.btn.primary:hover{transform:translateY(-1px)}
+.btn.primary:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn.ghost{background:var(--surface);border-color:var(--border-strong);color:var(--text)}
+.btn.ghost:hover{border-color:var(--accent)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+
+/* doc list */
+.doclist{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.doc{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-2)}
+.doc .ico{font-size:15px}
+.doc .body{flex:1;min-width:0}
+.doc .body b{font-size:13.5px;display:block}
+.doc .body span{font-size:11.5px;color:var(--text-faint);font-family:var(--font-mono)}
+.doc .rm{cursor:pointer;color:var(--text-faint);font-size:15px;border:none;background:none;padding:2px 4px}
+.doc .rm:hover{color:var(--accent-3)}
+
+/* query */
+.qbox{position:relative}
+.qrow{display:flex;gap:10px;margin-top:12px}
+.qrow input{flex:1}
+.samples{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.samples button{font-family:var(--font-mono);font-size:11.5px;color:var(--text-dim);border:1px solid var(--border);background:var(--surface);padding:6px 11px;border-radius:8px;cursor:pointer;transition:.2s}
+.samples button:hover{color:var(--text);border-color:var(--accent)}
+
+/* answer */
+.answer{margin-top:6px;border:1px solid var(--border-strong);border-radius:14px;background:linear-gradient(180deg,var(--surface-2),transparent);padding:18px;position:relative;overflow:hidden}
+.answer .lbl{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);display:flex;align-items:center;gap:7px;margin-bottom:10px}
+.answer .txt{font-size:15px;line-height:1.7}
+.answer .txt cite{font-style:normal;font-family:var(--font-mono);font-size:11px;color:var(--accent-2);background:color-mix(in srgb,var(--accent-2) 14%,transparent);padding:1px 6px;border-radius:5px;margin:0 1px;vertical-align:super;font-size:9.5px}
+.answer .empty{color:var(--text-faint);font-size:14px}
+
+.sources{margin-top:18px}
+.sources .lbl{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-faint);margin-bottom:10px}
+.chunk{border:1px solid var(--border);border-radius:11px;background:var(--bg-2);padding:13px 15px;margin-bottom:9px;transition:border-color .2s}
+.chunk:hover{border-color:var(--border-strong)}
+.chunk .head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.chunk .src{font-family:var(--font-mono);font-size:11px;color:var(--text-dim);display:flex;align-items:center;gap:7px}
+.chunk .src .n{width:18px;height:18px;border-radius:5px;background:color-mix(in srgb,var(--accent-2) 16%,transparent);color:var(--accent-2);display:grid;place-items:center;font-size:10px}
+.chunk .score{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);display:flex;align-items:center;gap:6px}
+.chunk .score .mtr{width:54px;height:4px;border-radius:3px;background:var(--surface-2);overflow:hidden}
+.chunk .score .mtr i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+.chunk .text{font-size:13.5px;color:var(--text-dim);line-height:1.6}
+.chunk .text mark{background:color-mix(in srgb,var(--accent) 30%,transparent);color:var(--text);border-radius:3px;padding:0 2px}
+
+/* settings */
+details.settings{margin-top:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow:hidden}
+details.settings>summary{cursor:pointer;list-style:none;padding:12px 15px;font-family:var(--font-mono);font-size:12px;color:var(--text-dim);display:flex;align-items:center;gap:8px}
+details.settings>summary::-webkit-details-marker{display:none}
+details.settings>summary::before{content:"⚙";color:var(--accent-2)}
+details.settings[open]>summary{border-bottom:1px solid var(--border);color:var(--text)}
+.settings-body{padding:15px}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:520px){.sgrid{grid-template-columns:1fr}}
+.range{display:flex;align-items:center;gap:10px}
+.range input[type=range]{flex:1;accent-color:var(--accent)}
+.range b{font-family:var(--font-mono);font-size:12px;color:var(--accent-2);min-width:22px;text-align:right}
+.note{font-size:11.5px;color:var(--text-faint);margin-top:10px;line-height:1.5}
+.note b{color:var(--warn)}
+
+footer{border-top:1px solid var(--border);padding:26px 0;text-align:center;color:var(--text-faint);font-size:12.5px;font-family:var(--font-mono)}
+footer a{color:var(--text-dim)}
+.spin{width:13px;height:13px;border:2px solid var(--border-strong);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="top-in">
+    <div class="brand"><span class="dot"></span>Ask Your Docs <span class="sub">/ RAG demo</span></div>
+    <a class="back" href="https://mmuneebrehman.github.io/mmuneebrehman/">← Back to portfolio</a>
+  </div>
+</div>
+
+<div class="wrap">
+  <section class="hero">
+    <div class="pill"><span class="d"></span>Runs 100% in your browser · no API key · no server</div>
+    <h1>Retrieval-Augmented <span class="g">Generation</span>, live.</h1>
+    <p>Real semantic embeddings computed client-side. Ask a question, watch it embed the query, run vector search over the indexed passages, and compose a grounded answer with citations. Preloaded with a knowledge base about me — or paste your own text.</p>
+    <div class="meta"><span>transformers.js</span><span>all-MiniLM-L6-v2</span><span>cosine similarity</span><span>384-dim vectors</span><span>zero-backend</span></div>
+  </section>
+
+  <div class="status" id="status"><span class="led"></span><span id="statusText">Booting embedding model…</span><span class="bar"><i id="statusBar"></i></span></div>
+
+  <div class="grid">
+    <!-- LEFT: knowledge base -->
+    <div class="card">
+      <h2>Knowledge Base <span class="count" id="kbCount">0 chunks</span></h2>
+      <div class="doclist" id="docList"></div>
+      <label for="newDoc">Add your own document (plain text or markdown)</label>
+      <textarea id="newDoc" placeholder="Paste any text here — an article, notes, a policy doc — then click Add & Re-index."></textarea>
+      <div class="row">
+        <button class="btn ghost" id="addDoc">＋ Add &amp; re-index</button>
+        <button class="btn ghost" id="resetKb">↺ Reset to sample</button>
+      </div>
+    </div>
+
+    <!-- RIGHT: ask -->
+    <div class="card">
+      <h2>Ask a question</h2>
+      <div class="qbox">
+        <div class="qrow">
+          <input type="text" id="query" placeholder="e.g. What is Muneeb's experience with Kubernetes?" autocomplete="off">
+          <button class="btn primary" id="ask" disabled>Ask</button>
+        </div>
+        <div class="samples" id="samples"></div>
+      </div>
+
+      <div style="margin-top:18px" class="answer" id="answerCard">
+        <div class="lbl" id="answerLbl">✦ Grounded answer</div>
+        <div class="txt"><div class="empty">Ask a question to see a retrieval-grounded answer with inline citations.</div></div>
+      </div>
+
+      <div class="sources" id="sourcesWrap" style="display:none">
+        <div class="lbl">Retrieved context (ranked by similarity)</div>
+        <div id="sources"></div>
+      </div>
+
+      <details class="settings">
+        <summary>Settings &amp; optional LLM</summary>
+        <div class="settings-body">
+          <div class="sgrid">
+            <div>
+              <label>Passages retrieved (top-k)</label>
+              <div class="range"><input type="range" id="topk" min="1" max="6" value="3"><b id="topkV">3</b></div>
+            </div>
+            <div>
+              <label>Answer mode</label>
+              <select id="mode">
+                <option value="extractive">Extractive (no key, always on)</option>
+                <option value="openai">OpenAI (bring your own key)</option>
+              </select>
+            </div>
+          </div>
+          <div id="llmBox" style="display:none">
+            <label>OpenAI API key</label>
+            <input type="password" id="apiKey" placeholder="sk-… (used only in your browser)">
+            <label>Model</label>
+            <input type="text" id="llmModel" value="gpt-4o-mini">
+            <div class="note"><b>Privacy:</b> your key is kept in this browser tab only and is sent directly to OpenAI — never to me or any other server. This site has no backend. Leave "Extractive" selected if you'd rather not use a key.</div>
+          </div>
+          <div class="note" id="engineNote"></div>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
+
+<footer>
+  Built by <a href="https://mmuneebrehman.github.io/mmuneebrehman/">Muneeb Ur Rehman</a> · Retrieval-Augmented Generation demo ·
+  <a href="https://github.com/mmuneebrehman" target="_blank" rel="noopener">GitHub</a> ·
+  Embeddings by transformers.js (MIT)
+</footer>
+
+<script type="module">
+import { pipeline, env } from 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
+env.allowLocalModels = false;   // load model from HF hub
+env.useBrowserCache = true;
+
+// ---------- sample knowledge base ----------
+const SAMPLE_DOCS = [
+  { id:'about', icon:'👤', title:'About Muneeb Ur Rehman', text:
+`Muneeb Ur Rehman is a Software Engineer with over five years of experience designing and scaling full-stack web, mobile, and desktop applications across fintech, entertainment, and e-commerce. He is based in Novi, Michigan, in the Detroit metropolitan area, and works remotely.
+His core stack is React, React Native, TypeScript, Node.js, C#/.NET, and Python. On the cloud and DevOps side he works with Kubernetes, Helm, Flux CD, Docker, Terraform, AWS Lambda, and CI/CD pipelines built with GitHub Actions.
+At TEO International he leads full-stack design and delivery of web and desktop features for the Cinemataztic platform, building modules for ad delivery, on-screen greetings, and interactive in-app games. He set up integration tests and CI/CD pipelines with GitHub Actions, Helm, and Kubernetes, which made deployments more reliable and reduced rollbacks.
+Earlier, at CodeJunkie, he designed scalable distributed systems on a microservices architecture, used Apache Kafka for event-driven communication, optimized relational SQL databases, and deployed services on AWS and GCP. He also delivered secure digital-banking features for Aion Digital, including fund transfers, beneficiary management, and account statements, with a focus on transaction integrity and compliance.
+Muneeb holds a Diploma in Artificial Intelligence from PIAIC and a BS in Information Technology from Bahria University, where he earned the IT Department Gold Medal and won Best Final-Year Project for an AI medical-diagnosis chatbot built on the Rasa stack.` },
+  { id:'rag', icon:'🧠', title:'What is RAG?', text:
+`Retrieval-Augmented Generation (RAG) is a technique that grounds a large language model's answers in external data instead of relying only on what the model memorized during training. A RAG pipeline has two phases: indexing and querying.
+During indexing, source documents are split into chunks, and each chunk is converted into a vector embedding — a list of numbers that captures its meaning. These vectors are stored in a vector database or index.
+During querying, the user's question is embedded with the same model. The system runs a similarity search — usually cosine similarity — to find the chunks whose vectors are closest to the query vector. Those top passages are the retrieved context.
+Finally, the retrieved context is inserted into a prompt alongside the question, and the language model generates an answer grounded in that context, often with citations. RAG reduces hallucination, lets answers stay up to date without retraining, and makes responses traceable back to sources.
+Key components include an embedding model such as all-MiniLM-L6-v2, a vector store, a retriever, and optionally a reranker and a generation model.` },
+  { id:'skills', icon:'🛠️', title:'Muneeb — Skills & Projects', text:
+`Muneeb's frontend skills include React, React Native, Angular, Redux, TypeScript, and Electron. His backend skills include Node.js, ASP.NET, GraphQL, Python, C#, and PHP/Laravel. For data he works with SQL Server, PostgreSQL, Firebase, and Apache Kafka. In machine learning and AI he has worked with TensorFlow, Keras, NLP, deep learning, and Retrieval-Augmented Generation including vector embeddings, semantic search, and LLM integration pipelines.
+Selected projects: Cinemataztic platform modules for cinema ad delivery and interactive games using React, Electron, and Node.js; a digital banking suite for Aion Digital; a marketplace platform with merchant and consumer mobile apps on a Kafka-based microservices backend; an AI medical-diagnosis chatbot on the Rasa stack that won Best Final-Year Project; and a hydration and wellness Android app with OCR and a blue-light filter.` }
+];
+
+const SAMPLE_QS = [
+  "What is Muneeb's experience with Kubernetes?",
+  "How does RAG reduce hallucination?",
+  "Which cloud platforms has Muneeb worked with?",
+  "What did Muneeb build at Aion Digital?"
+];
+
+// ---------- state ----------
+let docs = structuredClone(SAMPLE_DOCS);
+let chunks = [];         // {docId,title,icon,text,vec}
+let extractor = null;
+let engine = 'loading';  // 'embeddings' | 'tfidf' | 'loading'
+let idf = null;          // for tfidf fallback
+
+const $ = s => document.querySelector(s);
+const statusEl=$('#status'), statusText=$('#statusText'), statusBar=$('#statusBar');
+
+// ---------- embedding engine ----------
+async function boot(){
+  try{
+    extractor = await pipeline('feature-extraction','Xenova/all-MiniLM-L6-v2',{
+      progress_callback: p => { if(p.status==='progress' && p.total){ statusBar.style.width=Math.round(p.progress)+'%'; statusText.textContent=`Downloading embedding model… ${Math.round(p.progress)}%`; } }
+    });
+    engine='embeddings';
+    setStatus('ready', 'Embedding model ready · all-MiniLM-L6-v2');
+    $('#engineNote').textContent='Engine: neural embeddings (all-MiniLM-L6-v2, 384-dim) running via WebAssembly in your browser.';
+  }catch(e){
+    console.warn('Model load failed, using TF-IDF fallback', e);
+    engine='tfidf';
+    setStatus('ready', 'Offline mode · TF-IDF retrieval fallback');
+    $('#engineNote').textContent='Engine: TF-IDF cosine retrieval (fallback — the neural model could not be downloaded).';
+  }
+  statusBar.style.width='100%';
+  await reindex();
+  $('#ask').disabled=false;
+}
+function setStatus(cls,txt){ statusEl.className='status '+cls; statusText.textContent=txt; }
+
+// mean-pooled, normalized embedding -> Float32Array(384)
+async function embed(text){
+  const out = await extractor(text,{pooling:'mean',normalize:true});
+  return out.data;
+}
+function cosineDense(a,b){ let s=0; for(let i=0;i<a.length;i++) s+=a[i]*b[i]; return s; } // already normalized
+
+// ---------- TF-IDF fallback ----------
+const tok = t => (t.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1);
+function buildIdf(texts){
+  const df=new Map(), N=texts.length;
+  texts.forEach(t=>{ new Set(tok(t)).forEach(w=>df.set(w,(df.get(w)||0)+1)); });
+  const m=new Map(); df.forEach((d,w)=>m.set(w, Math.log((N+1)/(d+1))+1)); return m;
+}
+function tfidfVec(text){
+  const tf=new Map(); tok(text).forEach(w=>tf.set(w,(tf.get(w)||0)+1));
+  const v=new Map(); let norm=0;
+  tf.forEach((c,w)=>{ const s=(idf.get(w)||Math.log(2))*(1+Math.log(c)); v.set(w,s); norm+=s*s; });
+  norm=Math.sqrt(norm)||1; v.forEach((s,w)=>v.set(w,s/norm)); return v;
+}
+function cosineSparse(a,b){ let s=0; const [sm,lg]=a.size<b.size?[a,b]:[b,a]; sm.forEach((v,w)=>{ if(lg.has(w)) s+=v*lg.get(w); }); return s; }
+
+// ---------- chunking ----------
+function chunkText(text, size=480, overlap=1){
+  const sents = text.replace(/\s+/g,' ').match(/[^.!?]+[.!?]+|\S+$/g) || [text];
+  const out=[]; let cur='';
+  for(const s of sents){
+    if((cur+s).length>size && cur){ out.push(cur.trim()); const tail=cur.split(/(?<=[.!?])\s+/).slice(-overlap).join(' '); cur=tail+' '+s; }
+    else cur+=s;
+  }
+  if(cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+// ---------- index ----------
+async function reindex(){
+  chunks=[];
+  const raw=[];
+  docs.forEach(d=> chunkText(d.text).forEach(c=> raw.push({docId:d.id,title:d.title,icon:d.icon,text:c})));
+  if(engine==='tfidf' || !extractor){ idf=buildIdf(raw.map(r=>r.text)); raw.forEach(r=> r.vec=tfidfVec(r.text)); }
+  else { for(const r of raw){ r.vec=await embed(r.text); } }
+  chunks=raw;
+  $('#kbCount').textContent = `${chunks.length} chunks · ${docs.length} docs`;
+  renderDocs();
+}
+
+// ---------- search ----------
+async function search(q,k){
+  let qv, score;
+  if(engine==='embeddings' && extractor){ qv=await embed(q); score=c=>cosineDense(qv,c.vec); }
+  else { qv=tfidfVec(q); score=c=>cosineSparse(qv,c.vec); }
+  return chunks.map(c=>({...c, sim:score(c)})).sort((a,b)=>b.sim-a.sim).slice(0,k);
+}
+
+// ---------- answer synthesis (extractive, grounded) ----------
+function splitSentences(t){ return (t.match(/[^.!?]+[.!?]+/g)||[t]).map(s=>s.trim()).filter(Boolean); }
+function extractiveAnswer(q, top){
+  const qterms=new Set(tok(q).filter(w=>!STOP.has(w)));
+  const scored=[];
+  top.forEach((c,ci)=>{
+    splitSentences(c.text).forEach(sent=>{
+      const st=tok(sent); let overlap=0; st.forEach(w=>{ if(qterms.has(w)) overlap++; });
+      if(overlap>0) scored.push({sent, ci, s: overlap/Math.sqrt(st.length+1) + c.sim*0.5});
+    });
+  });
+  scored.sort((a,b)=>b.s-a.s);
+  const picked=[]; const seen=new Set();
+  for(const x of scored){ const key=x.sent.slice(0,40); if(seen.has(key))continue; seen.add(key); picked.push(x); if(picked.length>=3)break; }
+  if(!picked.length) return null;
+  return picked.map(p=>`${p.sent} <cite>${p.ci+1}</cite>`).join(' ');
+}
+
+async function openaiAnswer(q, top){
+  const key=$('#apiKey').value.trim(), model=$('#llmModel').value.trim()||'gpt-4o-mini';
+  if(!key) throw new Error('Enter an OpenAI API key or switch to Extractive mode.');
+  const context=top.map((c,i)=>`[${i+1}] (${c.title}) ${c.text}`).join('\n\n');
+  const body={ model, temperature:0.2, messages:[
+    {role:'system',content:'You answer strictly from the provided context. Cite sources inline as [n]. If the context does not contain the answer, say so.'},
+    {role:'user',content:`Context:\n${context}\n\nQuestion: ${q}`}
+  ]};
+  const res=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify(body)});
+  if(!res.ok){ const t=await res.text(); throw new Error('OpenAI error: '+res.status+' '+t.slice(0,140)); }
+  const j=await res.json();
+  return (j.choices?.[0]?.message?.content||'').replace(/\[(\d+)\]/g,'<cite>$1</cite>');
+}
+
+// ---------- highlight ----------
+const STOP=new Set('the a an and or of to in on for with is are was were be been has have had his her its their your our my do does what which who how why when where that this these those from as at by it he she they you i about into over across'.split(' '));
+function highlight(text,q){
+  const terms=[...new Set(tok(q))].filter(w=>w.length>2 && !STOP.has(w));
+  if(!terms.length) return escapeHtml(text);
+  const re=new RegExp('\\b('+terms.map(escapeReg).join('|')+')','gi');
+  return escapeHtml(text).replace(re,'<mark>$1</mark>');
+}
+const escapeHtml=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const escapeReg=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+
+// ---------- run query ----------
+async function ask(){
+  const q=$('#query').value.trim(); if(!q) return;
+  const k=+$('#topk').value, mode=$('#mode').value;
+  const askBtn=$('#ask'); askBtn.disabled=true; askBtn.innerHTML='<span class="spin"></span> Searching';
+  const ansTxt=$('#answerCard .txt'); ansTxt.innerHTML='<div class="empty"><span class="spin"></span> Retrieving &amp; composing…</div>';
+  try{
+    const top=await search(q,k);
+    // sources
+    const sw=$('#sourcesWrap'), sc=$('#sources'); sw.style.display='block'; sc.innerHTML='';
+    top.forEach((c,i)=>{
+      const pct=Math.max(2,Math.round(c.sim*100));
+      const el=document.createElement('div'); el.className='chunk';
+      el.innerHTML=`<div class="head"><div class="src"><span class="n">${i+1}</span>${c.icon||'📄'} ${escapeHtml(c.title)}</div>
+        <div class="score"><span class="mtr"><i style="width:${pct}%"></i></span>${(c.sim).toFixed(3)}</div></div>
+        <div class="text">${highlight(c.text,q)}</div>`;
+      sc.appendChild(el);
+    });
+    // answer
+    $('#answerLbl').innerHTML = mode==='openai' ? '✦ LLM answer · grounded in retrieved context' : '✦ Grounded answer · extractive';
+    let ans;
+    if(mode==='openai'){ ansTxt.innerHTML='<div class="empty"><span class="spin"></span> Calling OpenAI…</div>'; ans=await openaiAnswer(q,top); }
+    else ans=extractiveAnswer(q,top);
+    ansTxt.innerHTML = ans ? `<div>${ans}</div>` : '<div class="empty">No matching passage found. Try rephrasing, or add a document that covers this topic.</div>';
+  }catch(e){
+    ansTxt.innerHTML=`<div class="empty" style="color:var(--accent-3)">⚠ ${escapeHtml(e.message)}</div>`;
+  }finally{
+    askBtn.disabled=false; askBtn.textContent='Ask';
+  }
+}
+
+// ---------- UI render ----------
+function renderDocs(){
+  const dl=$('#docList'); dl.innerHTML='';
+  docs.forEach(d=>{
+    const el=document.createElement('div'); el.className='doc';
+    el.innerHTML=`<span class="ico">${d.icon||'📄'}</span><div class="body"><b>${escapeHtml(d.title)}</b><span>${d.text.length.toLocaleString()} chars</span></div>`;
+    if(!SAMPLE_DOCS.find(s=>s.id===d.id)){ const b=document.createElement('button'); b.className='rm'; b.textContent='✕'; b.title='Remove'; b.onclick=async()=>{ docs=docs.filter(x=>x!==d); await reindex(); }; el.appendChild(b); }
+    dl.appendChild(el);
+  });
+}
+function renderSamples(){ const s=$('#samples'); SAMPLE_QS.forEach(q=>{ const b=document.createElement('button'); b.textContent=q; b.onclick=()=>{ $('#query').value=q; ask(); }; s.appendChild(b); }); }
+
+// ---------- events ----------
+$('#ask').onclick=ask;
+$('#query').addEventListener('keydown',e=>{ if(e.key==='Enter') ask(); });
+$('#topk').addEventListener('input',e=>$('#topkV').textContent=e.target.value);
+$('#mode').addEventListener('change',e=>$('#llmBox').style.display = e.target.value==='openai' ? 'block' : 'none');
+$('#addDoc').onclick=async()=>{
+  const t=$('#newDoc').value.trim(); if(t.length<20){ alert('Please paste at least a sentence or two.'); return; }
+  const title=t.split('\n')[0].slice(0,60).trim()||'Custom document';
+  docs.push({id:'u'+Date.now(),icon:'📄',title,text:t}); $('#newDoc').value='';
+  setStatus('','Re-indexing…'); await reindex(); setStatus('ready', engine==='embeddings'?'Embedding model ready · all-MiniLM-L6-v2':'Offline mode · TF-IDF retrieval');
+};
+$('#resetKb').onclick=async()=>{ docs=structuredClone(SAMPLE_DOCS); setStatus('','Re-indexing…'); await reindex(); setStatus('ready', engine==='embeddings'?'Embedding model ready · all-MiniLM-L6-v2':'Offline mode · TF-IDF retrieval'); };
+
+renderSamples();
+renderDocs();
+boot();
+</script>
+</body>
+</html>
